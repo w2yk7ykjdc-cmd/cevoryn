@@ -114,14 +114,19 @@ export function DatingApp() {
     setLoading(true);
     try {
       await loadProfile();
-      await loadCandidates();
-      await loadMatches();
+      if (profile) {
+        await loadCandidates();
+        await loadMatches();
+      } else {
+        setCandidates([]);
+        setMatches([]);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Veriler yüklenemedi.");
     } finally {
       setLoading(false);
     }
-  }, [loadCandidates, loadMatches, loadProfile]);
+  }, [loadCandidates, loadMatches, loadProfile, profile]);
 
   useEffect(() => {
     void refresh();
