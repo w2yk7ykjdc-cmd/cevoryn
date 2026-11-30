@@ -12,6 +12,13 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const ROUTE_LEVEL_AUTH_API_ROUTES = new Set([
   "/api/romance/billing/checkout",
   "/api/romance/billing/portal",
+  "/api/dating/profile",
+  "/api/dating/discover",
+  "/api/dating/likes",
+  "/api/dating/matches",
+  "/api/dating/messages",
+  "/api/dating/blocks",
+  "/api/dating/reports",
 ]);
 
 function isAllowedApiMutation(request: NextRequest) {

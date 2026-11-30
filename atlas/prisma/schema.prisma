@@ -1890,3 +1890,166 @@ model RomanceNotification {
   @@index([playerId, isRead, createdAt(sort: Desc)])
   @@map("romance_notifications")
 }
+
+enum DatingProfileStatus {
+  ACTIVE
+  PAUSED
+  SUSPENDED
+}
+
+enum DatingProfileVisibility {
+  VISIBLE
+  HIDDEN
+}
+
+enum DatingPhotoStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DatingMatchStatus {
+  ACTIVE
+  UNMATCHED
+}
+
+enum DatingReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+model DatingProfile {
+  id          String                 @id @default(dbgenerated("gen_random_uuid()::text"))
+  userId      String                 @unique @map("user_id") @db.Uuid
+  displayName String                 @map("display_name") @db.VarChar(40)
+  birthDate   DateTime               @map("birth_date") @db.Date
+  bio         String                 @default("") @db.VarChar(500)
+  city        String?                @db.VarChar(100)
+  countryCode String?                @map("country_code") @db.Char(2)
+  status      DatingProfileStatus    @default(ACTIVE)
+  visibility  DatingProfileVisibility @default(VISIBLE)
+  createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt   DateTime               @default(now()) @map("updated_at") @db.Timestamp(3)
+
+  photos          DatingPhoto[]
+  preferences     DatingPreference?
+  sentLikes       DatingLike[]       @relation("DatingLikeSender")
+  receivedLikes   DatingLike[]       @relation("DatingLikeReceiver")
+  matchesAsA      DatingMatch[]      @relation("DatingMatchA")
+  matchesAsB      DatingMatch[]      @relation("DatingMatchB")
+  sentMessages    DatingMessage[]
+  blocksMade      DatingBlock[]      @relation("DatingBlocker")
+  blocksReceived  DatingBlock[]      @relation("DatingBlocked")
+  reportsMade     DatingReport[]     @relation("DatingReporter")
+  reportsReceived DatingReport[]     @relation("DatingReported")
+
+  @@index([status, visibility, countryCode, city])
+  @@map("dating_profiles")
+}
+
+model DatingPhoto {
+  id        String           @id @default(dbgenerated("gen_random_uuid()::text"))
+  profileId String           @map("profile_id")
+  storageKey String          @map("storage_key")
+  sortOrder Int              @default(0) @map("sort_order") @db.SmallInt
+  status    DatingPhotoStatus @default(PENDING)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamp(3)
+
+  profile DatingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, storageKey])
+  @@index([profileId, status])
+  @@map("dating_photos")
+}
+
+model DatingPreference {
+  id            String   @id @default(dbgenerated("gen_random_uuid()::text"))
+  profileId     String   @unique @map("profile_id")
+  minAge        Int      @default(30) @map("min_age") @db.SmallInt
+  maxAge        Int      @default(99) @map("max_age") @db.SmallInt
+  maxDistanceKm Int      @default(100) @map("max_distance_km")
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamp(3)
+
+  profile DatingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("dating_preferences")
+}
+
+model DatingLike {
+  id            String   @id @default(dbgenerated("gen_random_uuid()::text"))
+  fromProfileId String   @map("from_profile_id")
+  toProfileId   String   @map("to_profile_id")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(3)
+
+  fromProfile DatingProfile @relation("DatingLikeSender", fields: [fromProfileId], references: [id], onDelete: Cascade)
+  toProfile   DatingProfile @relation("DatingLikeReceiver", fields: [toProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([fromProfileId, toProfileId])
+  @@index([toProfileId, createdAt])
+  @@map("dating_likes")
+}
+
+model DatingMatch {
+  id         String           @id @default(dbgenerated("gen_random_uuid()::text"))
+  profileAId String           @map("profile_a_id")
+  profileBId String           @map("profile_b_id")
+  status     DatingMatchStatus @default(ACTIVE)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt  DateTime         @default(now()) @map("updated_at") @db.Timestamp(3)
+
+  profileA DatingProfile @relation("DatingMatchA", fields: [profileAId], references: [id], onDelete: Cascade)
+  profileB DatingProfile @relation("DatingMatchB", fields: [profileBId], references: [id], onDelete: Cascade)
+  messages DatingMessage[]
+
+  @@unique([profileAId, profileBId])
+  @@index([profileAId, status])
+  @@index([profileBId, status])
+  @@map("dating_matches")
+}
+
+model DatingMessage {
+  id              String   @id @default(dbgenerated("gen_random_uuid()::text"))
+  matchId         String   @map("match_id")
+  senderProfileId String   @map("sender_profile_id")
+  body            String   @db.VarChar(2000)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamp(3)
+
+  match  DatingMatch   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender DatingProfile @relation(fields: [senderProfileId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@map("dating_messages")
+}
+
+model DatingBlock {
+  id               String   @id @default(dbgenerated("gen_random_uuid()::text"))
+  blockerProfileId String   @map("blocker_profile_id")
+  blockedProfileId String   @map("blocked_profile_id")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamp(3)
+
+  blocker DatingProfile @relation("DatingBlocker", fields: [blockerProfileId], references: [id], onDelete: Cascade)
+  blocked DatingProfile @relation("DatingBlocked", fields: [blockedProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerProfileId, blockedProfileId])
+  @@index([blockedProfileId])
+  @@map("dating_blocks")
+}
+
+model DatingReport {
+  id                String             @id @default(dbgenerated("gen_random_uuid()::text"))
+  reporterProfileId String             @map("reporter_profile_id")
+  reportedProfileId String             @map("reported_profile_id")
+  reason            String             @db.VarChar(80)
+  details           String             @default("") @db.VarChar(2000)
+  status            DatingReportStatus @default(OPEN)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt         DateTime           @default(now()) @map("updated_at") @db.Timestamp(3)
+
+  reporter DatingProfile @relation("DatingReporter", fields: [reporterProfileId], references: [id], onDelete: Cascade)
+  reported DatingProfile @relation("DatingReported", fields: [reportedProfileId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@map("dating_reports")
+}
