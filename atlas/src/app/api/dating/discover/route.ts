@@ -67,7 +67,7 @@ export async function GET(request: Request) {
       AND candidate.status = 'ACTIVE'
       AND candidate.visibility = 'VISIBLE'
       AND EXTRACT(YEAR FROM age(CURRENT_DATE, candidate.birth_date))
-        BETWEEN COALESCE(preference.min_age, 18) AND COALESCE(preference.max_age, 99)
+        BETWEEN COALESCE(preference.min_age, 30) AND COALESCE(preference.max_age, 99)
       ${cityFilter}
       AND NOT EXISTS (
         SELECT 1 FROM dating_blocks block
