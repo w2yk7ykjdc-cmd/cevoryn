@@ -81,7 +81,7 @@ export function DatingApp() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  const loadProfile = useCallback(async () => {
+  const loadProfile = useCallback(async (): Promise<Profile | null> => {
     const data = await requestJson<{ profile: Profile | null }>("/api/dating/profile");
     setProfile(data.profile);
     if (data.profile) {
@@ -93,6 +93,7 @@ export function DatingApp() {
         countryCode: data.profile.country_code ?? "TR",
       });
     }
+    return data.profile;
   }, []);
 
   const loadCandidates = useCallback(async () => {
@@ -113,8 +114,8 @@ export function DatingApp() {
     setError("");
     setLoading(true);
     try {
-      await loadProfile();
-      if (profile) {
+      const loadedProfile = await loadProfile();
+      if (loadedProfile) {
         await loadCandidates();
         await loadMatches();
       } else {
@@ -126,7 +127,7 @@ export function DatingApp() {
     } finally {
       setLoading(false);
     }
-  }, [loadCandidates, loadMatches, loadProfile, profile]);
+  }, [loadCandidates, loadMatches, loadProfile]);
 
   useEffect(() => {
     void refresh();
