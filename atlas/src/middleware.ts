@@ -13,6 +13,7 @@ const ROUTE_LEVEL_AUTH_API_ROUTES = new Set([
   "/api/romance/billing/checkout",
   "/api/romance/billing/portal",
   "/api/dating/profile",
+  "/api/dating/discover",
 ]);
 
 function isAllowedApiMutation(request: NextRequest) {
