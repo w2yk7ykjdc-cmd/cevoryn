@@ -38,5 +38,7 @@ export async function POST(request: Request) {
     VALUES (${own[0].id}, ${parsed.data.targetProfileId}, ${parsed.data.reason}, ${parsed.data.details})
     RETURNING id
   `);
-  return NextResponse.json({ reportId: rows[0].id, status: "OPEN" }, { status: 201 });
+  const report = rows[0];
+  if (!report) return NextResponse.json({ error: "REPORT_NOT_CREATED" }, { status: 500 });
+  return NextResponse.json({ reportId: report.id, status: "OPEN" }, { status: 201 });
 }
