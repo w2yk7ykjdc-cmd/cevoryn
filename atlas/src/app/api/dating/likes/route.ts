@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { getUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { tryRecordAuthAttempt } from "@/server/services/auth-rate-limit.service";
 
 export const runtime = "nodejs";
 
@@ -30,6 +31,11 @@ export async function POST(request: Request) {
   const parsed = inputSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
+  }
+
+  const allowed = await tryRecordAuthAttempt("dating_like_user", user.id);
+  if (!allowed) {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
   const result = await prisma.$transaction(async (tx) => {
