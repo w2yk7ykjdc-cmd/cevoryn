@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { getUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { tryRecordAuthAttempt } from "@/server/services/auth-rate-limit.service";
 
 export const runtime = "nodejs";
 
@@ -86,6 +87,11 @@ export async function POST(request: Request) {
   const profileId = await getActiveProfileId(user.id);
   if (!profileId) {
     return NextResponse.json({ error: "PROFILE_REQUIRED" }, { status: 403 });
+  }
+
+  const allowed = await tryRecordAuthAttempt("dating_message_user", user.id);
+  if (!allowed) {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   }
 
   const rows = await prisma.$transaction(async (tx) => {

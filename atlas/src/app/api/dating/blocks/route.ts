@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { getUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { tryRecordAuthAttempt } from "@/server/services/auth-rate-limit.service";
 
 export const runtime = "nodejs";
 const inputSchema = z.object({ targetProfileId: z.string().trim().min(1).max(64) }).strict();
@@ -25,6 +26,8 @@ export async function POST(request: Request) {
   }
   const parsed = inputSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
+  const allowed = await tryRecordAuthAttempt("dating_block_user", user.id);
+  if (!allowed) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   const profileId = await ownProfile(user.id);
   if (!profileId) return NextResponse.json({ error: "PROFILE_REQUIRED" }, { status: 403 });
   if (profileId === parsed.data.targetProfileId) return NextResponse.json({ error: "SELF_BLOCK" }, { status: 400 });
