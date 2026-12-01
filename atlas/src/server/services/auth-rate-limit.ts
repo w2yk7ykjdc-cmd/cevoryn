@@ -16,7 +16,9 @@ export type AuthRateLimitAction =
   | "billing_portal_org"
   | "change_plan_org"
   | "romance_polar_checkout"
-  | "romance_billing_portal";
+  | "romance_billing_portal"
+  | "dating_like_user"
+  | "dating_message_user";
 
 interface RateLimitRule {
   windowMs: number;
@@ -66,6 +68,9 @@ export const AUTH_RATE_LIMIT_RULES: Record<AuthRateLimitAction, RateLimitRule> =
     // instead of organizationId.
     romance_polar_checkout: { windowMs: 10 * 60 * 1000, limit: 10 },
     romance_billing_portal: { windowMs: 10 * 60 * 1000, limit: 20 },
+    // Dating interaction budgets are keyed by authenticated user id.
+    dating_like_user: { windowMs: 24 * 60 * 60 * 1000, limit: 50 },
+    dating_message_user: { windowMs: 10 * 60 * 1000, limit: 20 },
   };
 
 /** Minimal storage contract — implemented for real by Prisma, and by an
