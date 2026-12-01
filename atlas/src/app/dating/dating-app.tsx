@@ -347,7 +347,10 @@ export function DatingApp() {
             <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div><button onClick={() => setSelectedMatch(null)} className="text-xs font-semibold text-indigo-700">← Eşleşmelere dön</button><h3 className="mt-1 text-lg font-bold text-slate-950">{selectedMatch.peer_display_name}</h3></div>
-                <button onClick={() => void block(selectedMatch)} className="text-xs font-semibold text-rose-700">Engelle</button>
+                <div className="flex items-center gap-3">
+                  <button onClick={() => void report(selectedMatch)} className="text-xs font-semibold text-slate-600">Bildir</button>
+                  <button onClick={() => void block(selectedMatch)} className="text-xs font-semibold text-rose-700">Engelle</button>
+                </div>
               </div>
               <div className="my-4 flex min-h-64 flex-col gap-2">
                 {messages.length === 0 ? <p className="m-auto text-sm text-slate-400">İlk mesajı sen gönder.</p> : messages.map((message) => (

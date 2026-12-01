@@ -88,20 +88,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "PROFILE_REQUIRED" }, { status: 403 });
   }
 
-  const rows = await prisma.$queryRaw<MessageRow[]>(Prisma.sql`
-    INSERT INTO dating_messages (match_id, sender_profile_id, body)
-    SELECT mt.id, ${profileId}, ${parsed.data.body}
-    FROM dating_matches mt
-    WHERE mt.id = ${parsed.data.matchId}
-      AND mt.status = 'ACTIVE'
-      AND (${profileId} = mt.profile_a_id OR ${profileId} = mt.profile_b_id)
-      AND NOT EXISTS (
-        SELECT 1 FROM dating_blocks b
-        WHERE (b.blocker_profile_id = mt.profile_a_id AND b.blocked_profile_id = mt.profile_b_id)
-           OR (b.blocker_profile_id = mt.profile_b_id AND b.blocked_profile_id = mt.profile_a_id)
-      )
-    RETURNING id, match_id, sender_profile_id, body, created_at
-  `);
+  const rows = await prisma.$transaction(async (tx) => {
+    // Lock the match row so a concurrent block/unmatch cannot race a message insert.
+    const matches = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT mt.id
+      FROM dating_matches mt
+      WHERE mt.id = ${parsed.data.matchId}
+        AND mt.status = 'ACTIVE'
+        AND (${profileId} = mt.profile_a_id OR ${profileId} = mt.profile_b_id)
+      FOR UPDATE
+    `);
+    if (!matches.length) return [];
+
+    const blocks = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT id FROM dating_blocks b
+      WHERE (b.blocker_profile_id = (SELECT profile_a_id FROM dating_matches WHERE id = ${parsed.data.matchId})
+             AND b.blocked_profile_id = (SELECT profile_b_id FROM dating_matches WHERE id = ${parsed.data.matchId}))
+         OR (b.blocker_profile_id = (SELECT profile_b_id FROM dating_matches WHERE id = ${parsed.data.matchId})
+             AND b.blocked_profile_id = (SELECT profile_a_id FROM dating_matches WHERE id = ${parsed.data.matchId}))
+      LIMIT 1
+    `);
+    if (blocks.length) return [];
+
+    return tx.$queryRaw<MessageRow[]>(Prisma.sql`
+      INSERT INTO dating_messages (match_id, sender_profile_id, body)
+      VALUES (${parsed.data.matchId}, ${profileId}, ${parsed.data.body})
+      RETURNING id, match_id, sender_profile_id, body, created_at
+    `);
+  });
 
   if (!rows.length) {
     return NextResponse.json(
