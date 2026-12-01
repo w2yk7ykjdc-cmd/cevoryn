@@ -34,6 +34,14 @@ export async function POST(request: Request) {
       SELECT id FROM dating_profiles WHERE id = ${parsed.data.targetProfileId} LIMIT 1
     `);
     if (!target.length) return false;
+    // Share the match-row lock with message POST so block and send cannot race.
+    await tx.$queryRaw<IdRow[]>(Prisma.sql`
+      SELECT id FROM dating_matches
+      WHERE status = 'ACTIVE'
+        AND ((profile_a_id = ${profileId} AND profile_b_id = ${parsed.data.targetProfileId})
+          OR (profile_a_id = ${parsed.data.targetProfileId} AND profile_b_id = ${profileId}))
+      FOR UPDATE
+    `);
     await tx.$executeRaw(Prisma.sql`
       INSERT INTO dating_blocks (blocker_profile_id, blocked_profile_id)
       VALUES (${profileId}, ${parsed.data.targetProfileId})
